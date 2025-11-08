@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Website Database Schema</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for code block appearance */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1f2937; /* Gray 800 - Dark background */
+        }
+        .code-block {
+            background-color: #111827; /* Deep Black/Gray 900 for code */
+            color: #d1d5db; /* Light gray text */
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .code-block pre {
+            margin: 0;
+            font-family: 'Fira Code', 'Consolas', 'Monaco', monospace;
+            line-height: 1.4;
+        }
+        .section-header {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .section-header:hover {
+            background-color: #374151; /* Gray 700 on hover */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="max-w-7xl mx-auto p-4 md:p-8">
+        <header class="text-center py-6 mb-8 border-b border-blue-500">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-white">
+                📚 Library Website Database Schema
+            </h1>
+            <p class="text-lg text-gray-400 mt-2">
+                MySQL Structure, Integrity Constraints, Views, Triggers, and Procedures
+            </p>
+        </header>
+
+        <!-- Navigation Placeholder (Sticky for large sections) -->
+        <nav id="sidebar-nav" class="sticky top-0 bg-gray-800 p-4 rounded-lg shadow-xl z-10 hidden lg:block mb-8">
+            <h3 class="text-xl font-semibold text-blue-300 mb-3">Sections</h3>
+            <div class="flex flex-wrap gap-4">
+                <a href="#schema" class="text-gray-300 hover:text-blue-400 transition">Tables (Schema)</a>
+                <a href="#views" class="text-gray-300 hover:text-blue-400 transition">Views</a>
+                <a href="#triggers" class="text-gray-300 hover:text-blue-400 transition">Triggers & Assertions</a>
+                <a href="#procedures" class="text-gray-300 hover:text-blue-400 transition">Stored Procedures</a>
+                <a href="#data" class="text-gray-300 hover:text-blue-400 transition">Sample Data</a>
+            </div>
+        </nav>
+
+
+        <main class="space-y-6">
+
+            <!-- Section 1: Tables (Schema) -->
+            <div id="schema" class="bg-gray-700 rounded-xl shadow-lg">
+                <div id="header-schema" class="section-header p-6 rounded-t-xl bg-gray-800 flex justify-between items-center text-white">
+                    <h2 class="text-2xl font-bold text-blue-400">1. Tables & Core Schema (14 Tables)</h2>
+                    <span class="toggle-icon text-blue-300">
+                        <svg class="w-6 h-6 transform rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </span>
+                </div>
+                <div id="content-schema" class="section-content hidden">
+                    <div class="code-block m-4">
+<pre>
+-- ===============================================
+-- LIBRARY WEBSITE DATABASE SCHEMA
+-- ===============================================
+
+-- Create Database
+CREATE DATABASE IF NOT EXISTS LibraryManagementSystem;
+USE LibraryManagementSystem;
+
+-- ===============================================
+-- TABLES WITH INTEGRITY CONSTRAINTS
+-- ===============================================
+
+-- 1. Users Table (Parent table for all user types)
+CREATE TABLE Users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    user_type ENUM('owner', 'author', 'reader') NOT NULL,
+    password_hash VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_login TIMESTAMP NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    INDEX idx_email (email),
+    INDEX idx_user_type (user_type),
+    INDEX idx_created_at (created_at),
+    CONSTRAINT chk_email_format CHECK (email REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}$')
+);
+
+-- 2. Authors Table (Specific author information)
+CREATE TABLE Authors (
+    author_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    bio TEXT,
+    avg_rating DECIMAL(3,2) DEFAULT 0.00,
+    total_books INT DEFAULT 0,
+    total_readers INT DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_avg_rating (avg_rating),
+    CONSTRAINT chk_rating_range CHECK (avg_rating >= 0.00 AND avg_rating <= 5.00)
+);
+
+-- 3. Readers Table (Specific reader information)
+CREATE TABLE Readers (
+    reader_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNIQUE NOT NULL,
+    membership_date DATE DEFAULT (CURRENT_DATE),
+    books_borrowed INT DEFAULT 0,
+    books_read INT DEFAULT 0,
+    warning_count INT DEFAULT 0,
+    is_banned BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_membership_date (membership_date),
+    INDEX idx_warning_count (warning_count),
+    CONSTRAINT chk_warning_count CHECK (warning_count >= 0)
+);
+
+-- 4. Interests/Categories Table
+CREATE TABLE Categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    category_name VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT,
+    INDEX idx_category_name (category_name)
+);
+
+-- 5. User Interests (Many-to-Many relationship)
+CREATE TABLE UserInterests (
+    user_id INT,
+    category_id INT,
+    PRIMARY KEY (user_id, category_id),
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES Categories(category_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_user_interests (user_id, category_id)
+);
+
+-- 6. Books Table
+CREATE TABLE Books (
+    book_id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(500) NOT NULL,
+    author_id INT NOT NULL,
+    isbn VARCHAR(20) UNIQUE,
+    publication_date DATE,
+    num_pages INT,
+    availability_type ENUM('online', 'physical', 'both') DEFAULT 'both',
+    can_borrow BOOLEAN DEFAULT TRUE,
+    pdf_path VARCHAR(500),
+    is_published BOOLEAN DEFAULT FALSE,
+    is_hidden BOOLEAN DEFAULT FALSE,
+    avg_rating DECIMAL(3,2) DEFAULT 0.00,
+    total_reviews INT DEFAULT 0,
+    total_readers INT DEFAULT 0,
+    publisher VARCHAR(255),
+    extra_notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (author_id) REFERENCES Authors(author_id) 
+        ON DELETE RESTRICT 
+        ON UPDATE CASCADE,
+    INDEX idx_title (title),
+    INDEX idx_author_id (author_id),
+    INDEX idx_publication_date (publication_date),
+    INDEX idx_availability_type (availability_type),
+    INDEX idx_is_published (is_published),
+    FULLTEXT INDEX ft_title_notes (title, extra_notes),
+    CONSTRAINT chk_num_pages CHECK (num_pages > 0),
+    CONSTRAINT chk_book_rating CHECK (avg_rating >= 0.00 AND avg_rating <= 5.00)
+);
+
+-- 7. Book Categories (Many-to-Many)
+CREATE TABLE BookCategories (
+    book_id INT,
+    category_id INT,
+    PRIMARY KEY (book_id, category_id),
+    FOREIGN KEY (book_id) REFERENCES Books(book_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES Categories(category_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_book_categories (book_id, category_id)
+);
+
+-- 8. Book Publishing Requests
+CREATE TABLE PublishingRequests (
+    request_id INT AUTO_INCREMENT PRIMARY KEY,
+    book_id INT UNIQUE NOT NULL,
+    request_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+    reviewed_date TIMESTAMP NULL,
+    reviewer_notes TEXT,
+    FOREIGN KEY (book_id) REFERENCES Books(book_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_status (status),
+    INDEX idx_request_date (request_date)
+);
+
+-- 9. Reviews Table
+CREATE TABLE Reviews (
+    review_id INT AUTO_INCREMENT PRIMARY KEY,
+    book_id INT NOT NULL,
+    user_id INT NOT NULL,
+    rating DECIMAL(2,1) NOT NULL,
+    review_text TEXT,
+    review_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (book_id) REFERENCES Books(book_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    UNIQUE KEY unique_user_book_review (book_id, user_id),
+    INDEX idx_book_reviews (book_id),
+    INDEX idx_review_date (review_date),
+    CONSTRAINT chk_rating_value CHECK (rating >= 0.0 AND rating <= 5.0)
+);
+
+-- 10. Borrowing Records
+CREATE TABLE BorrowingRecords (
+    borrow_id INT AUTO_INCREMENT PRIMARY KEY,
+    book_id INT NOT NULL,
+    reader_id INT NOT NULL,
+    borrow_date DATE DEFAULT (CURRENT_DATE),
+    due_date DATE NOT NULL,
+    return_date DATE NULL,
+    status ENUM('active', 'returned', 'overdue') DEFAULT 'active',
+    FOREIGN KEY (book_id) REFERENCES Books(book_id) 
+        ON DELETE RESTRICT 
+        ON UPDATE CASCADE,
+    FOREIGN KEY (reader_id) REFERENCES Readers(reader_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_reader_borrow (reader_id),
+    INDEX idx_book_borrow (book_id),
+    INDEX idx_status (status),
+    INDEX idx_due_date (due_date),
+    CONSTRAINT chk_dates CHECK (due_date >= borrow_date)
+);
+
+-- 11. Suggestions Table
+CREATE TABLE Suggestions (
+    suggestion_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    suggestion_text TEXT NOT NULL,
+    submission_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('new', 'reviewed', 'implemented') DEFAULT 'new',
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_submission_date (submission_date),
+    INDEX idx_status (status)
+);
+
+-- 12. Issues/Problems Table
+CREATE TABLE Issues (
+    issue_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    issue_text TEXT NOT NULL,
+    submission_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('new', 'in_progress', 'resolved') DEFAULT 'new',
+    resolution_notes TEXT,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX idx_submission_date (submission_date),
+    INDEX idx_status (status)
+);
+
+-- 13. Employees Table
+CREATE TABLE Employees (
+    employee_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    hire_date DATE NOT NULL,
+    position VARCHAR(100),
+    salary DECIMAL(10,2),
+    work_evaluation DECIMAL(3,2) DEFAULT 3.00,
+    warning_count_3months INT DEFAULT 0,
+    total_holidays INT DEFAULT 0,
+    INDEX idx_email_emp (email),
+    INDEX idx_warning_count (warning_count_3months),
+    CONSTRAINT chk_work_evaluation CHECK (work_evaluation >= 0.00 AND work_evaluation <= 5.00),
+    CONSTRAINT chk_warning_3months CHECK (warning_count_3months >= 0)
+);
+
+-- 14. Statistics Tracking Table
+CREATE TABLE Statistics (
+    stat_id INT AUTO_INCREMENT PRIMARY KEY,
+    stat_type ENUM('reader_activity', 'author_activity', 'book_publish', 'reviews') NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    count_value INT DEFAULT 0,
+    avg_value DECIMAL(10,2),
+    recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_stat_type (stat_type),
+    INDEX idx_period (period_start, period_end)
+);
+</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Views -->
+            <div id="views" class="bg-gray-700 rounded-xl shadow-lg">
+                <div id="header-views" class="section-header p-6 rounded-t-xl bg-gray-800 flex justify-between items-center text-white">
+                    <h2 class="text-2xl font-bold text-blue-400">2. Views (Pre-calculated Dashboards & Search)</h2>
+                    <span class="toggle-icon text-blue-300">
+                        <svg class="w-6 h-6 transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </span>
+                </div>
+                <div id="content-views" class="section-content hidden">
+                    <div class="code-block m-4">
+<pre>
+-- ===============================================
+-- VIEWS FOR COMMON QUERIES
+-- ===============================================
+
+-- View 1: Active Borrowers with Overdue Books (for Owner Dashboard)
+CREATE VIEW OverdueBorrowings AS
+SELECT 
+    br.borrow_id,
+    u.full_name AS reader_name,
+    u.email AS reader_email,
+    b.title AS book_title,
+    b.book_id,
+    br.borrow_date,
+    br.due_date,
+    DATEDIFF(CURRENT_DATE, br.due_date) AS days_overdue,
+    r.warning_count
+FROM BorrowingRecords br
+JOIN Readers r ON br.reader_id = r.reader_id
+JOIN Users u ON r.user_id = u.user_id
+JOIN Books b ON br.book_id = b.book_id
+WHERE br.status = 'overdue' AND br.return_date IS NULL
+ORDER BY days_overdue DESC;
+
+-- View 2: Legend Borrowers (All Active Borrowings)
+CREATE VIEW LegendBorrowers AS
+SELECT 
+    br.borrow_id,
+    u.full_name AS reader_name,
+    b.title AS book_title,
+    b.book_id,
+    br.borrow_date,
+    br.due_date,
+    br.return_date,
+    br.status
+FROM BorrowingRecords br
+JOIN Readers r ON br.reader_id = r.reader_id
+JOIN Users u ON r.user_id = u.user_id
+JOIN Books b ON br.book_id = b.book_id
+ORDER BY br.borrow_date DESC;
+
+-- View 3: Author Statistics Dashboard
+CREATE VIEW AuthorStatistics AS
+SELECT 
+    a.author_id,
+    u.full_name AS author_name,
+    u.email,
+    a.phone,
+    a.total_books,
+    a.avg_rating,
+    a.total_readers,
+    COUNT(DISTINCT b.book_id) AS published_books,
+    COALESCE(SUM(b.total_reviews), 0) AS total_reviews
+FROM Authors a
+JOIN Users u ON a.user_id = u.user_id
+LEFT JOIN Books b ON a.author_id = b.author_id AND b.is_published = TRUE
+GROUP BY a.author_id, u.full_name, u.email, a.phone, a.total_books, a.avg_rating, a.total_readers;
+
+-- View 4: Reader Statistics Dashboard
+CREATE VIEW ReaderStatistics AS
+SELECT 
+    r.reader_id,
+    u.full_name AS reader_name,
+    u.email,
+    r.membership_date,
+    r.books_borrowed,
+    r.books_read,
+    r.warning_count,
+    COUNT(DISTINCT br.borrow_id) AS current_borrowed_books
+FROM Readers r
+JOIN Users u ON r.user_id = u.user_id
+LEFT JOIN BorrowingRecords br ON r.reader_id = br.reader_id AND br.status = 'active'
+GROUP BY r.reader_id, u.full_name, u.email, r.membership_date, r.books_borrowed, r.books_read, r.warning_count;
+
+-- View 5: Book Search View (with FULLTEXT search capability)
+CREATE VIEW BookSearchView AS
+SELECT 
+    b.book_id,
+    b.title,
+    b.isbn,
+    b.publication_date,
+    b.num_pages,
+    b.availability_type,
+    b.can_borrow,
+    b.avg_rating,
+    b.total_reviews,
+    b.publisher,
+    u.full_name AS author_name,
+    GROUP_CONCAT(DISTINCT c.category_name SEPARATOR ', ') AS categories
+FROM Books b
+JOIN Authors a ON b.author_id = a.author_id
+JOIN Users u ON a.user_id = u.user_id
+LEFT JOIN BookCategories bc ON b.book_id = bc.book_id
+LEFT JOIN Categories c ON bc.category_id = c.category_id
+WHERE b.is_published = TRUE AND b.is_hidden = FALSE
+GROUP BY b.book_id, b.title, b.isbn, b.publication_date, b.num_pages, 
+          b.availability_type, b.can_borrow, b.avg_rating, b.total_reviews, 
+          b.publisher, u.full_name;
+
+-- View 6: Employee Warning Status (with color coding logic)
+CREATE VIEW EmployeeWarningStatus AS
+SELECT 
+    employee_id,
+    full_name,
+    email,
+    position,
+    work_evaluation,
+    warning_count_3months,
+    total_holidays,
+    CASE 
+        WHEN warning_count_3months >= 5 THEN 'red'
+        WHEN warning_count_3months >= 3 THEN 'orange'
+        WHEN warning_count_3months >= 1 THEN 'yellow'
+        ELSE 'green'
+    END AS warning_status_color
+FROM Employees;
+
+-- View 7: Pending Publishing Requests for Owner
+CREATE VIEW PendingPublishRequests AS
+SELECT 
+    pr.request_id,
+    pr.request_date,
+    b.title AS book_title,
+    b.num_pages,
+    u.full_name AS author_name,
+    u.email AS author_email,
+    GROUP_CONCAT(DISTINCT c.category_name SEPARATOR ', ') AS categories
+FROM PublishingRequests pr
+JOIN Books b ON pr.book_id = b.book_id
+JOIN Authors a ON b.author_id = a.author_id
+JOIN Users u ON a.user_id = u.user_id
+LEFT JOIN BookCategories bc ON b.book_id = bc.book_id
+LEFT JOIN Categories c ON bc.category_id = c.category_id
+WHERE pr.status = 'pending'
+GROUP BY pr.request_id, pr.request_date, b.title, b.num_pages, u.full_name, u.email
+ORDER BY pr.request_date ASC;
+</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Triggers -->
+            <div id="triggers" class="bg-gray-700 rounded-xl shadow-lg">
+                <div id="header-triggers" class="section-header p-6 rounded-t-xl bg-gray-800 flex justify-between items-center text-white">
+                    <h2 class="text-2xl font-bold text-blue-400">3. Triggers & Assertions (Automation & Integrity)</h2>
+                    <span class="toggle-icon text-blue-300">
+                        <svg class="w-6 h-6 transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </span>
+                </div>
+                <div id="content-triggers" class="section-content hidden">
+                    <div class="code-block m-4">
+<pre>
+-- ===============================================
+-- TRIGGERS FOR DATA INTEGRITY AND AUTOMATION
+-- ===============================================
+
+-- Trigger 1: Update Author Statistics After Book Creation
+DELIMITER //
+CREATE TRIGGER after_book_insert
+AFTER INSERT ON Books
+FOR EACH ROW
+BEGIN
+    UPDATE Authors 
+    SET total_books = total_books + 1
+    WHERE author_id = NEW.author_id;
+END//
+DELIMITER ;
+
+-- Trigger 2, 3, 4: Update Book and Author Ratings After Review (Insert, Update, Delete)
+DELIMITER //
+CREATE TRIGGER after_review_insert
+AFTER INSERT ON Reviews
+FOR EACH ROW
+BEGIN
+    -- Update book average rating and review count
+    UPDATE Books
+    SET avg_rating = (
+        SELECT AVG(rating) 
+        FROM Reviews 
+        WHERE book_id = NEW.book_id
+    ),
+    total_reviews = total_reviews + 1
+    WHERE book_id = NEW.book_id;
+    
+    -- Update author average rating
+    UPDATE Authors
+    SET avg_rating = (
+        SELECT AVG(b.avg_rating)
+        FROM Books b
+        WHERE b.author_id = Authors.author_id AND b.is_published = TRUE
+    )
+    WHERE author_id = (
+        SELECT author_id FROM Books WHERE book_id = NEW.book_id
+    );
+END//
+DELIMITER ;
+
+DELIMITER //
+CREATE TRIGGER after_review_update
+AFTER UPDATE ON Reviews
+FOR EACH ROW
+BEGIN
+    -- Update book average rating
+    UPDATE Books
+    SET avg_rating = (
+        SELECT AVG(rating) 
+        FROM Reviews 
+        WHERE book_id = NEW.book_id
+    )
+    WHERE book_id = NEW.book_id;
+    
+    -- Update author average rating
+    UPDATE Authors
+    SET avg_rating = (
+        SELECT AVG(b.avg_rating)
+        FROM Books b
+        WHERE b.author_id = Authors.author_id AND b.is_published = TRUE
+    )
+    WHERE author_id = (
+        SELECT author_id FROM Books WHERE book_id = NEW.book_id
+    );
+END//
+DELIMITER ;
+
+DELIMITER //
+CREATE TRIGGER after_review_delete
+AFTER DELETE ON Reviews
+FOR EACH ROW
+BEGIN
+    -- Update book average rating and review count
+    UPDATE Books
+    SET avg_rating = COALESCE((
+        SELECT AVG(rating) 
+        FROM Reviews 
+        WHERE book_id = OLD.book_id
+    ), 0.00),
+    total_reviews = total_reviews - 1
+    WHERE book_id = OLD.book_id;
+    
+    -- Update author average rating
+    UPDATE Authors
+    SET avg_rating = COALESCE((
+        SELECT AVG(b.avg_rating)
+        FROM Books b
+        WHERE b.author_id = Authors.author_id AND b.is_published = TRUE
+    ), 0.00)
+    WHERE author_id = (
+        SELECT author_id FROM Books WHERE book_id = OLD.book_id
+    );
+END//
+DELIMITER ;
+
+-- Trigger 5: Automatically Mark Overdue Books (BEFORE UPDATE)
+DELIMITER //
+CREATE TRIGGER check_overdue_status
+BEFORE UPDATE ON BorrowingRecords
+FOR EACH ROW
+BEGIN
+    IF NEW.return_date IS NULL AND NEW.due_date < CURRENT_DATE THEN
+        SET NEW.status = 'overdue';
+    END IF;
+END//
+DELIMITER ;
+
+-- Trigger 6: Update Reader/Author Statistics on Book Return
+DELIMITER //
+CREATE TRIGGER after_book_return
+AFTER UPDATE ON BorrowingRecords
+FOR EACH ROW
+BEGIN
+    IF OLD.return_date IS NULL AND NEW.return_date IS NOT NULL THEN
+        -- Update reader's total books read
+        UPDATE Readers
+        SET books_read = books_read + 1
+        WHERE reader_id = NEW.reader_id;
+        
+        -- Update book's total readers
+        UPDATE Books
+        SET total_readers = total_readers + 1
+        WHERE book_id = NEW.book_id;
+        
+        -- Update author's total readers
+        UPDATE Authors a
+        JOIN Books b ON a.author_id = b.author_id
+        SET a.total_readers = a.total_readers + 1
+        WHERE b.book_id = NEW.book_id;
+    END IF;
+    
+    -- Add warning if book is overdue upon return
+    IF NEW.status = 'overdue' AND OLD.status != 'overdue' THEN
+        UPDATE Readers
+        SET warning_count = warning_count + 1
+        WHERE reader_id = NEW.reader_id;
+    END IF;
+END//
+DELIMITER ;
+
+-- Trigger 7: Update Reader Borrowed Count
+DELIMITER //
+CREATE TRIGGER after_borrow_insert
+AFTER INSERT ON BorrowingRecords
+FOR EACH ROW
+BEGIN
+    UPDATE Readers
+    SET books_borrowed = books_borrowed + 1
+    WHERE reader_id = NEW.reader_id;
+END//
+DELIMITER ;
+
+-- Trigger 8: Create Publishing Request When Book is Created
+DELIMITER //
+CREATE TRIGGER after_book_create_request
+AFTER INSERT ON Books
+FOR EACH ROW
+BEGIN
+    IF NEW.is_published = FALSE THEN
+        INSERT INTO PublishingRequests (book_id, request_date, status)
+        VALUES (NEW.book_id, CURRENT_TIMESTAMP, 'pending');
+    END IF;
+END//
+DELIMITER ;
+
+-- Trigger 9: Update Book Status When Request is Approved
+DELIMITER //
+CREATE TRIGGER after_request_approval
+AFTER UPDATE ON PublishingRequests
+FOR EACH ROW
+BEGIN
+    IF NEW.status = 'approved' AND OLD.status = 'pending' THEN
+        UPDATE Books
+        SET is_published = TRUE
+        WHERE book_id = NEW.book_id;
+    END IF;
+END//
+DELIMITER ;
+
+-- Trigger 10: Prevent Deleting Published Books with Active Borrows
+DELIMITER //
+CREATE TRIGGER prevent_book_delete_with_borrows
+BEFORE DELETE ON Books
+FOR EACH ROW
+BEGIN
+    DECLARE active_borrows INT;
+    
+    SELECT COUNT(*) INTO active_borrows
+    FROM BorrowingRecords
+    WHERE book_id = OLD.book_id AND status = 'active';
+    
+    IF active_borrows > 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Cannot delete book with active borrowing records';
+    END IF;
+END//
+DELIMITER ;
+
+-- ===============================================
+-- ASSERTIONS (Implemented as CHECK Constraints and Triggers)
+-- ===============================================
+
+-- Assertion 1: Ensure no reader can borrow more than 5 books simultaneously
+DELIMITER //
+CREATE TRIGGER check_borrow_limit
+BEFORE INSERT ON BorrowingRecords
+FOR EACH ROW
+BEGIN
+    DECLARE active_borrows INT;
+    
+    SELECT COUNT(*) INTO active_borrows
+    FROM BorrowingRecords
+    WHERE reader_id = NEW.reader_id AND status = 'active';
+    
+    IF active_borrows >= 5 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Reader cannot borrow more than 5 books simultaneously';
+    END IF;
+END//
+DELIMITER ;
+
+-- Assertion 2: Ensure physical books can only be borrowed if available (only 1 physical copy assumed)
+DELIMITER //
+CREATE TRIGGER check_book_availability
+BEFORE INSERT ON BorrowingRecords
+FOR EACH ROW
+BEGIN
+    DECLARE book_type VARCHAR(20);
+    DECLARE can_be_borrowed BOOLEAN;
+    DECLARE active_physical_borrows INT;
+    
+    SELECT availability_type, can_borrow INTO book_type, can_be_borrowed
+    FROM Books
+    WHERE book_id = NEW.book_id;
+    
+    IF can_be_borrowed = FALSE THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'This book cannot be borrowed';
+    END IF;
+    
+    IF book_type = 'physical' OR book_type = 'both' THEN
+        SELECT COUNT(*) INTO active_physical_borrows
+        FROM BorrowingRecords
+        WHERE book_id = NEW.book_id AND status = 'active';
+        
+        IF active_physical_borrows >= 1 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Physical book is already borrowed';
+        END IF;
+    END IF;
+END//
+DELIMITER ;
+</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 4: Stored Procedures -->
+            <div id="procedures" class="bg-gray-700 rounded-xl shadow-lg">
+                <div id="header-procedures" class="section-header p-6 rounded-t-xl bg-gray-800 flex justify-between items-center text-white">
+                    <h2 class="text-2xl font-bold text-blue-400">4. Stored Procedures (Key Business Logic)</h2>
+                    <span class="toggle-icon text-blue-300">
+                        <svg class="w-6 h-6 transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </span>
+                </div>
+                <div id="content-procedures" class="section-content hidden">
+                    <div class="code-block m-4">
+<pre>
+-- ===============================================
+-- STORED PROCEDURES FOR COMMON OPERATIONS
+-- ===============================================
+
+-- Procedure 1: Search Books with Filters
+DELIMITER //
+CREATE PROCEDURE SearchBooks(
+    IN search_term VARCHAR(500),
+    IN filter_category VARCHAR(100),
+    IN filter_availability VARCHAR(20),
+    IN filter_year INT,
+    IN filter_publisher VARCHAR(255)
+)
+BEGIN
+    SELECT DISTINCT
+        b.book_id,
+        b.title,
+        u.full_name AS author_name,
+        b.publication_date,
+        b.num_pages,
+        b.availability_type,
+        b.avg_rating,
+        b.publisher,
+        GROUP_CONCAT(DISTINCT c.category_name SEPARATOR ', ') AS categories
+    FROM Books b
+    JOIN Authors a ON b.author_id = a.author_id
+    JOIN Users u ON a.user_id = u.user_id
+    LEFT JOIN BookCategories bc ON b.book_id = bc.book_id
+    LEFT JOIN Categories c ON bc.category_id = c.category_id
+    WHERE b.is_published = TRUE 
+        AND b.is_hidden = FALSE
+        AND (search_term IS NULL OR b.title LIKE CONCAT('%', search_term, '%'))
+        AND (filter_category IS NULL OR c.category_name = filter_category)
+        AND (filter_availability IS NULL OR b.availability_type = filter_availability)
+        AND (filter_year IS NULL OR YEAR(b.publication_date) = filter_year)
+        AND (filter_publisher IS NULL OR b.publisher = filter_publisher)
+    GROUP BY b.book_id, b.title, u.full_name, b.publication_date, 
+             b.num_pages, b.availability_type, b.avg_rating, b.publisher
+    ORDER BY b.avg_rating DESC, b.title ASC;
+END//
+DELIMITER ;
+
+-- Procedure 2: Get Statistics for Owner Dashboard
+DELIMITER //
+CREATE PROCEDURE GetOwnerStatistics(
+    IN period_start DATE,
+    IN period_end DATE
+)
+BEGIN
+    -- Reader statistics
+    SELECT 
+        'Reader Activity' AS stat_type,
+        COUNT(DISTINCT r.reader_id) AS total_readers,
+        COUNT(DISTINCT br.borrow_id) AS total_borrows,
+        AVG(r.books_borrowed) AS avg_books_per_reader
+    FROM Readers r
+    LEFT JOIN BorrowingRecords br ON r.reader_id = br.reader_id
+        AND br.borrow_date BETWEEN period_start AND period_end;
+    
+    -- Author statistics
+    SELECT 
+        'Author Activity' AS stat_type,
+        COUNT(DISTINCT a.author_id) AS total_authors,
+        COUNT(DISTINCT b.book_id) AS books_published,
+        AVG(a.avg_rating) AS avg_author_rating
+    FROM Authors a
+    LEFT JOIN Books b ON a.author_id = b.author_id
+        AND b.created_at BETWEEN period_start AND period_end
+        AND b.is_published = TRUE;
+    
+    -- Review statistics
+    SELECT 
+        'Reviews' AS stat_type,
+        COUNT(*) AS total_reviews,
+        AVG(rating) AS avg_rating
+    FROM Reviews
+    WHERE review_date BETWEEN period_start AND period_end;
+END//
+DELIMITER ;
+</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 5: Sample Data -->
+            <div id="data" class="bg-gray-700 rounded-xl shadow-lg">
+                <div id="header-data" class="section-header p-6 rounded-t-xl bg-gray-800 flex justify-between items-center text-white">
+                    <h2 class="text-2xl font-bold text-blue-400">5. Sample Data Insertion</h2>
+                    <span class="toggle-icon text-blue-300">
+                        <svg class="w-6 h-6 transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </span>
+                </div>
+                <div id="content-data" class="section-content hidden">
+                    <div class="code-block m-4">
+<pre>
+-- ===============================================
+-- SAMPLE DATA INSERTION
+-- ===============================================
+
+-- Insert sample categories
+INSERT INTO Categories (category_name, description) VALUES
+('Fiction', 'Fictional narratives and novels'),
+('Non-Fiction', 'Factual and informational books'),
+('Science', 'Scientific and technical content'),
+('History', 'Historical accounts and research'),
+('Biography', 'Life stories and memoirs'),
+('Technology', 'Computing and technology books'),
+('Self-Help', 'Personal development and improvement'),
+('Fantasy', 'Fantasy and magical realism'),
+('Mystery', 'Mystery and detective fiction'),
+('Romance', 'Romantic fiction');
+
+-- Insert owner user
+-- Password for 'Library Owner' is SHA2('87654321', 256)
+INSERT INTO Users (full_name, email, user_type, password_hash) VALUES
+('Library Owner', 'yong73080@gmail.com', 'owner', SHA2('87654321', 256));
+</pre>
+                    </div>
+                </div>
+            </div>
+
+
+        </main>
+        
+        <footer class="text-center py-6 mt-8 border-t border-gray-600">
+            <p class="text-gray-500 text-sm">Schema generated for Library Management System.</p>
+        </footer>
+
+    </div>
+
+    <script>
+        // JavaScript for handling the collapsible sections (Accordions)
+        document.addEventListener('DOMContentLoaded', () => {
+            const sections = [
+                { headerId: 'header-schema', contentId: 'content-schema' },
+                { headerId: 'header-views', contentId: 'content-views' },
+                { headerId: 'header-triggers', contentId: 'content-triggers' },
+                { headerId: 'header-procedures', contentId: 'content-procedures' },
+                { headerId: 'header-data', contentId: 'content-data' }
+            ];
+
+            sections.forEach(section => {
+                const header = document.getElementById(section.headerId);
+                const content = document.getElementById(section.contentId);
+                const icon = header.querySelector('.toggle-icon svg');
+
+                // Function to toggle state
+                const toggleAccordion = () => {
+                    content.classList.toggle('hidden');
+                    icon.classList.toggle('rotate-90');
+                };
+
+                // Add click listener to the header
+                header.addEventListener('click', toggleAccordion);
+
+                // Initialize: All content starts hidden, except the first one (optional, keeping consistent with hidden class above)
+                // If you want one section open by default, you can uncomment these lines:
+                /*
+                if (section.headerId === 'header-schema') {
+                    content.classList.remove('hidden');
+                    icon.classList.remove('rotate-90');
+                }
+                */
+            });
+        });
+    </script>
+</body>
+</html>
